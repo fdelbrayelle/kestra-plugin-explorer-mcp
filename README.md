@@ -24,6 +24,28 @@ Concrete things it unlocks:
 - **Dogfooding**: Internal developers building flows get the same benefits — faster discovery, less context-switching.
 - **Accuracy**: Responses come from the live API, not from training data that may be outdated. The assistant always sees current plugin versions, schemas, and blueprints.
 
+## MCP tools vs Skills vs other approaches
+
+This project uses MCP tools. Here's how MCP compares to other AI integration approaches available in Claude Code, and when to combine them.
+
+| Approach | What it is | Best for | Tradeoffs |
+|----------|-----------|----------|-----------|
+| **MCP tools** | Tools registered via the MCP protocol, callable by any MCP-compatible client. The AI decides when to call them. | Data access — fetching plugin info, schemas, blueprints on demand. Portable across clients. | Each call costs tokens. The AI must discover and choose the right tool. |
+| **Skills (slash commands)** | Prompt templates triggered by the user (e.g. `/write-flow`). Injected once into the conversation to guide multi-step behavior. | Opinionated workflows that orchestrate multiple tool calls with domain logic baked in. | User-initiated only. Tied to Claude Code (not portable to other MCP clients). |
+| **CLAUDE.md** | Static instructions loaded into every conversation automatically. | Project conventions, coding standards, always-on context. Zero cost per tool call. | Uses context window space. Not interactive — can't fetch live data. |
+| **Hooks** | Shell commands that run on events (before/after tool calls, on notifications). | Guardrails, auto-formatting, lint-on-save, notifications. | Not for data access. Can block tool execution if misconfigured. |
+
+### Combine them
+
+These approaches work best together, each handling a different layer:
+
+- **MCP tools** = data layer — fetch live plugin info, schemas, blueprints.
+- **Skills** = workflow layer — encode multi-step recipes that call MCP tools under the hood.
+- **CLAUDE.md** = conventions layer — tell the AI how your team writes flows, names tasks, structures projects.
+- **Hooks** = guardrails layer — validate, format, or notify automatically.
+
+**Example**: A `/write-flow` skill could prompt the AI to (1) call `search` to find the right plugins, (2) call `task_schema` to get property details, (3) generate a complete flow YAML following the conventions from CLAUDE.md — all from a single slash command.
+
 ## Tools
 
 | Tool | Description |
