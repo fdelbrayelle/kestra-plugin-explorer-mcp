@@ -23,17 +23,18 @@ export function registerListPlugins(server: McpServer) {
         "List available Kestra plugins with summary info (name, title, group, description, categories, task/trigger counts). Use this to discover what plugins exist.",
       inputSchema: {
         category: z
-          .enum(["AI", "BUSINESS", "CLOUD", "CORE", "DATA", "INFRASTRUCTURE"])
+          .enum(["AI", "ALERTING", "BUSINESS", "CLOUD", "CORE", "DATA", "INFRASTRUCTURE"])
           .optional()
           .describe("Filter by category"),
       },
     },
     async ({ category }) => {
       try {
-        const plugins = await kestraFetch<Plugin[]>(
-          "/v1/plugins",
-          category ? { category } : undefined
-        );
+        const allPlugins = await kestraFetch<Plugin[]>("/v1/plugins");
+
+        const plugins = category
+          ? allPlugins.filter((p) => p.categories?.includes(category))
+          : allPlugins;
 
         const lines = plugins.map((p) => {
           const cats = p.categories?.join(", ") ?? "";
@@ -43,7 +44,11 @@ export function registerListPlugins(server: McpServer) {
           return `- **${p.title ?? p.name}** (${p.group ?? p.name})\n  ${desc}\n  Categories: ${cats} | Tasks: ${tasks} | Triggers: ${triggers}`;
         });
 
-        return textResult(`# Kestra Plugins (${plugins.length})\n\n${lines.join("\n\n")}`);
+        const header = category
+          ? `# Kestra Plugins — ${category} (${plugins.length} of ${allPlugins.length} repos)`
+          : `# Kestra Plugins (${plugins.length} repos)`;
+
+        return textResult(`${header}\n\n${lines.join("\n\n")}`);
       } catch (e) {
         if (e instanceof KestraApiError && e.status >= 500) {
           return errorResult("Kestra API temporarily unavailable. Try again later.");

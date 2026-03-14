@@ -16,6 +16,7 @@ Concrete things it unlocks:
 - **"Show me the properties for the GCS Upload task"** — `task_schema` returns a properties table, examples, and output docs.
 - **"Give me a starter flow for S3 ETL"** — `blueprints` + `get_blueprint_flow` returns ready-to-use YAML.
 - **"What version is the AWS plugin?"** — `versions` answers in one call.
+- **"What Kestra version does plugin-aws v2.0.0 target?"** — `plugin_versions` fetches the full release history from GitHub with the associated Kestra version.
 
 ### For the Kestra team
 
@@ -34,12 +35,14 @@ Concrete things it unlocks:
 | `blueprints` | Search flow blueprint templates with pagination. Returns id, title, description, tags, and included tasks. |
 | `get_blueprint_flow` | Get the raw YAML flow definition for a blueprint by id. |
 | `versions` | List current versions of all Kestra plugins. Optional filter by plugin name. |
+| `plugin_versions` | Full release history of a plugin from GitHub, with the Kestra version each release targets (from `gradle.properties`). |
 
 ## Setup
 
 ### Prerequisites
 
 - Node.js 18+
+- (Optional) `GITHUB_TOKEN` env variable — required for `plugin_versions` to avoid GitHub API rate limits. Without it, unauthenticated requests are limited to 60/hour.
 
 ### Install & build
 
@@ -48,7 +51,29 @@ npm install
 npm run build
 ```
 
-### Configure in your MCP client
+### Use with Claude Code
+
+The fastest way to add this MCP server to Claude Code:
+
+```bash
+claude mcp add kestra-plugin-explorer node /absolute/path/to/kestra-plugin-explorer-mcp/dist/index.js
+```
+
+This registers the server for your current project. To make it available across all projects, add the `-s user` flag:
+
+```bash
+claude mcp add -s user kestra-plugin-explorer node /absolute/path/to/kestra-plugin-explorer-mcp/dist/index.js
+```
+
+Verify it's registered:
+
+```bash
+claude mcp list
+```
+
+Then start Claude Code and the tools are available immediately — just ask questions like "search for S3 plugins" or "show me the schema for io.kestra.plugin.aws.s3.Upload".
+
+### Configure in other MCP clients
 
 Add to your MCP client configuration (e.g. `claude_desktop_config.json` or `.mcp.json`):
 
@@ -90,7 +115,7 @@ src/
     tasks.ts      — plugin_tasks
     schema.ts     — task_schema
     blueprints.ts — blueprints + get_blueprint_flow
-    versions.ts   — versions
+    versions.ts   — versions + plugin_versions
 ```
 
 All tools return `content: [{ type: "text", text }]` — never raw JSON dumps. Responses are formatted as markdown with tables, headers, and code blocks for readability.
