@@ -1,0 +1,96 @@
+# Kestra Plugin Explorer MCP Server
+
+An MCP (Model Context Protocol) server that gives AI assistants direct access to the Kestra plugin ecosystem. It wraps the [Kestra public API](https://api.kestra.io/v1/) into LLM-friendly tools — structured, concise, and ready to be consumed in a conversation.
+
+## Why this exists
+
+### For Kestra users
+
+Writing Kestra flows means juggling plugin names, class paths, property schemas, and YAML syntax. Today that requires tab-switching between the docs site, the plugin reference, and the blueprint gallery.
+
+This MCP server puts all of that inside your AI assistant. Ask it to find the right plugin, show you the properties for `io.kestra.plugin.aws.s3.Upload`, or grab a blueprint — and it answers with exactly the information you need, already formatted for the conversation.
+
+Concrete things it unlocks:
+
+- **"Which plugin handles Slack notifications?"** — `search` finds it instantly, no docs browsing.
+- **"Show me the properties for the GCS Upload task"** — `task_schema` returns a properties table, examples, and output docs.
+- **"Give me a starter flow for S3 ETL"** — `blueprints` + `get_blueprint_flow` returns ready-to-use YAML.
+- **"What version is the AWS plugin?"** — `versions` answers in one call.
+
+### For the Kestra team
+
+- **Support & community**: Point users to the MCP server so AI assistants can answer plugin questions accurately, reducing repetitive support questions.
+- **Dogfooding**: Internal developers building flows get the same benefits — faster discovery, less context-switching.
+- **Accuracy**: Responses come from the live API, not from training data that may be outdated. The assistant always sees current plugin versions, schemas, and blueprints.
+
+## Tools
+
+| Tool | Description |
+|------|-------------|
+| `list_plugins` | List all plugins with name, group, categories, and task/trigger counts. Optional `category` filter (AI, BUSINESS, CLOUD, CORE, DATA, INFRASTRUCTURE). |
+| `search` | Full-text search across plugins, docs, blueprints, or blogs. Returns titles, class names, URLs, and highlighted matches. |
+| `plugin_tasks` | List all tasks, triggers, and conditions for a plugin, grouped by subpackage. Accepts short names (`plugin-aws`) or groups (`io.kestra.plugin.aws`). |
+| `task_schema` | Full documentation for a task class: markdown docs, properties table, YAML examples, and output schema. |
+| `blueprints` | Search flow blueprint templates with pagination. Returns id, title, description, tags, and included tasks. |
+| `get_blueprint_flow` | Get the raw YAML flow definition for a blueprint by id. |
+| `versions` | List current versions of all Kestra plugins. Optional filter by plugin name. |
+
+## Setup
+
+### Prerequisites
+
+- Node.js 18+
+
+### Install & build
+
+```bash
+npm install
+npm run build
+```
+
+### Configure in your MCP client
+
+Add to your MCP client configuration (e.g. `claude_desktop_config.json` or `.mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "kestra-plugin-explorer": {
+      "command": "node",
+      "args": ["/absolute/path/to/kestra-plugin-explorer-mcp/dist/index.js"]
+    }
+  }
+}
+```
+
+### Test with MCP Inspector
+
+```bash
+npx @modelcontextprotocol/inspector node dist/index.js
+```
+
+## Example conversation flow
+
+1. **Discover** — "List all cloud plugins" → `list_plugins(category: "CLOUD")`
+2. **Explore** — "What tasks does the AWS plugin have?" → `plugin_tasks(plugin: "plugin-aws")`
+3. **Detail** — "Show me how to use S3 Upload" → `task_schema(cls: "io.kestra.plugin.aws.s3.Upload")`
+4. **Template** — "Find a blueprint for S3 ETL" → `blueprints(query: "s3")`
+5. **Use** — "Get that flow" → `get_blueprint_flow(id: "...")`
+
+## Architecture
+
+```
+src/
+  index.ts        — Server bootstrap, registers all tools
+  api.ts          — HTTP client (kestraFetch / kestraFetchText) with timeout + error handling
+  format.ts       — stripHtml, truncate, formatProperties, result helpers
+  tools/
+    list.ts       — list_plugins
+    search.ts     — search
+    tasks.ts      — plugin_tasks
+    schema.ts     — task_schema
+    blueprints.ts — blueprints + get_blueprint_flow
+    versions.ts   — versions
+```
+
+All tools return `content: [{ type: "text", text }]` — never raw JSON dumps. Responses are formatted as markdown with tables, headers, and code blocks for readability.
